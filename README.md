@@ -72,6 +72,23 @@ result      { ids: ["3"], terms: [{ id, name, path, scheme, conceptId }] }    in
 It browses a scheme's tree or searches all of them. Keep the id and the name or path you got: they are a snapshot for
 display, the id is the link.
 
+The dialog provides `picker:term` (`PickerCapabilities.Term`), so a caller that only needs "a term picker" finds it
+without naming this module: `Dialogs.FindProvider(PickerCapabilities.Term)` or `Dialogs.PickAsync(PickerCapabilities.Term,
+new PickerParameters(Multiple: true))`. Its result carries the platform's picker shape too: `items: [{ id, text, detail }]`
+(text = the name, detail = the path), next to `terms`.
+
+### Lookups
+
+The module declares lookups (`TaxonomiesLookups`) that the host serves under `/api/taxonomies/lookups/{name}` and lists
+in the lookup catalog, so the platform's `LookupAutocomplete`, `LookupPicker` and `LookupCascade` (and a DynamicFields
+Lookup property) can use terms without a reference to this module. All need `taxonomies.read`.
+
+| Key | What | Notes |
+|-----|------|-------|
+| `taxonomies.schemes` | The schemes, key = the scheme key | Column `Language` |
+| `taxonomies.terms` | Every term, flat, key = the term id | Search on name, slug, code; filter `Scheme` (values from `taxonomies.schemes`), `ConceptId` |
+| `taxonomies.term-tree` | The terms as a tree (`ParentId`), a level at a time | For a cascade; filter `Scheme` keeps one scheme's tree; ordered as in the editor |
+
 ## Building
 
 ```bash
