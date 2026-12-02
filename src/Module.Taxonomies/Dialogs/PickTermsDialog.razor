@@ -1,11 +1,15 @@
-@attribute [ClientDialog(PickTerms, Title = "Choose terms", MaxWidth = "640px")]
+@attribute [ClientDialog(PickTerms, Title = "Choose terms", MaxWidth = "640px", Provides = new[] { PickerCapabilities.Term })]
 @inherits TaxonomiesPageBase
 
 @*
   Dialog "Module.Taxonomies/pick-terms": choose one or more terms from the tenant's schemes, browsing a scheme's tree or
   searching all of them (case, accents and Arabic letter forms ignored).
     parameters  { multiple?: bool, selected?: [ids], scheme?: "sections" (only that scheme) }
-    result      { ids: [...], terms: [{ id, name, path, scheme, conceptId }] }   ids as strings, in the order chosen
+    result      { ids: [...], items: [{ id, text, detail }], terms: [{ id, name, path, scheme, conceptId }] }
+                ids as strings, in the order chosen
+  It provides "picker:term" (PickerCapabilities.Term), so callers can find it with IModuleDialogs.FindProvider and
+  PickAsync: the parameters are the platform's PickerParameters (multiple, selected; scheme is this dialog's own) and
+  ids + items are its PickerResult (text = the name, detail = the path). terms stays for callers that want more.
   Shown on other modules' pages too (the DynamicFields editor, Contents), so its styles are tx- classes only.
 *@
 
@@ -150,6 +154,7 @@
   private void Done() => Dialog.Close(new
   {
     ids = _selected.Select(t => t.Id.ToString()).ToArray(),
+    items = _selected.Select(t => new { id = t.Id.ToString(), text = t.Name, detail = t.Path }).ToArray(),
     terms = _selected.Select(t => new { id = t.Id.ToString(), name = t.Name, path = t.Path, scheme = t.SchemeKey, conceptId = t.ConceptId?.ToString() }).ToArray()
   });
 }

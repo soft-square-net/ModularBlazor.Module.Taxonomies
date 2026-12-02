@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.Taxonomies.Infrastructure\WebApi.Modules.Taxonomies.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.Taxonomies.UseCases\WebApi.Modules.Taxonomies.UseCases.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Taxonomies.Web\WebApi.Modules.Taxonomies.Web.csproj" />
   </ItemGroup>
 
 </Project>
