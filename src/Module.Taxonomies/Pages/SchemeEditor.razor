@@ -79,6 +79,12 @@
       <section class="mud-paper mud-elevation-2 mn-card">
         <h2 class="mud-typography mud-typography-h6">@L["JSON-LD"]</h2>
         <p class="mud-typography mud-typography-body2 mn-muted">@((MarkupString)L["The scheme as a schema.org DefinedTermSet. A page tagged with a term embeds that term as <code>about</code> and its path as <code>articleSection</code>."].Value)</p>
+        <p class="mud-typography mud-typography-body2 tx-schema-links">
+          <span class="mn-muted">@L["On schema.org:"]</span>
+          <a href="https://schema.org/DefinedTermSet" target="_blank" rel="noopener noreferrer" dir="ltr" title="@L["The scheme's type"]">DefinedTermSet</a>
+          <span class="mn-muted" aria-hidden="true">·</span>
+          <a href="https://schema.org/DefinedTerm" target="_blank" rel="noopener noreferrer" dir="ltr" title="@L["A term's type"]">DefinedTerm</a>
+        </p>
         <pre class="mn-result tx-jsonld" dir="ltr">@_jsonLd</pre>
       </section>
     }
@@ -154,7 +160,7 @@
                 }
                 @if (ModuleDialogs.IsAvailable(PickConcepts))
                 {
-                  <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="PickConceptAsync">@(_tConceptId is null ? "Choose…" : "Change…")</button>
+                  <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="PickConceptAsync">@(_tConceptId is null ? L["Choose…"] : L["Change…"])</button>
                 }
                 else
                 {

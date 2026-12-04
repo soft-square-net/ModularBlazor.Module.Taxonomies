@@ -21,6 +21,8 @@
 .tx-new-wide { grid-column: 1 / -1; }
 .tx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 16px; }
 .tx-jsonld { max-height: 50vh; white-space: pre-wrap; word-break: break-word; }
+.tx-schema-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin: 8px 0 0; }
+.tx-schema-links a { color: var(--mud-palette-primary); text-decoration: underline; }
 /* The scheme editor (/taxonomies/scheme): the tree beside the selected term; one column on narrow screens. */
 .tx-editor { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 16px; align-items: start; }
 .tx-side { position: sticky; top: 72px; }
