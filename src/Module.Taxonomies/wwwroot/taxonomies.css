@@ -54,8 +54,14 @@
 .tx-picker-query { flex: 1 1 auto; min-width: 0; }
 .tx-picker-search > .mud-input-wrapper--select { flex: 0 0 180px; width: auto; }
 .tx-picker-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.tx-picker-results li[role="option"] { display: flex; gap: 8px; align-items: center; padding: 6px 8px; padding-inline-start: calc(8px + var(--tx-depth, 0) * 20px); border-radius: 6px; cursor: pointer; }
-.tx-picker-results li[role="option"]:hover { background: var(--mud-palette-action-default-hover, rgba(127,127,127,.12)); }
+.tx-picker-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: flex-end; min-height: 32px; }
+.tx-picker-chosen { flex: 1 1 0; min-width: 0; }
+.tx-picker-results li[role="treeitem"] { display: flex; gap: 6px; align-items: center; padding: 4px 8px; padding-inline-start: calc(4px + var(--tx-depth, 0) * 20px); border-radius: 6px; cursor: pointer; }
+.tx-picker-results li[role="treeitem"]:hover { background: var(--mud-palette-action-default-hover, rgba(127,127,127,.12)); }
 .tx-picker-results li.tx-on { background: var(--mud-palette-primary-hover, rgba(89,74,226,.12)); }
-.tx-picker-scheme { padding: 8px 8px 2px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--mud-palette-text-secondary); }
+/* The tree keeps the focus (aria-activedescendant): the row the keyboard is on shows it. */
+.tx-picker-results:focus-visible li.tx-active { outline: 2px solid var(--mud-palette-primary, #594ae2); outline-offset: -2px; }
+.tx-twisty { flex: 0 0 1.5rem; align-self: stretch; display: inline-flex; align-items: center; justify-content: center; color: var(--mud-palette-text-secondary); user-select: none; }
+.tx-picker-scheme { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--mud-palette-text-secondary); }
+.tx-inside { font-size: 0.75rem; color: var(--mud-palette-primary, #594ae2); }
 .tx-picker-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }

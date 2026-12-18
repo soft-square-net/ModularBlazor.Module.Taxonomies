@@ -1664,6 +1664,10 @@ namespace soft.square.net.WebApi.Modules.Taxonomies.Client
         [System.Text.Json.Serialization.JsonPropertyName("conceptName")]
         public string? ConceptName { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("language")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Language { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

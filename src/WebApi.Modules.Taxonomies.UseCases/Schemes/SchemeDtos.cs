@@ -57,6 +57,8 @@ public sealed record TermDto(
 /// <summary>
 /// A term named from elsewhere (a picker, content tagged with it): which scheme, its path from the top
 /// (<see cref="PathNames"/>, and as text for <c>articleSection</c>) and the concept it stands for.
+/// <see cref="Language"/> is the scheme's: the language of the names, so a reader of another language can look for a name
+/// in theirs (the linked concept's).
 /// </summary>
 public sealed record TermRefDto(
     int Id,
@@ -68,13 +70,14 @@ public sealed record TermRefDto(
     IReadOnlyList<string> PathNames,
     int? ParentId,
     int? ConceptId,
-    string? ConceptName)
+    string? ConceptName,
+    string Language)
 {
     public static TermRefDto From(TaxonomyScheme scheme, Term term)
     {
         var path = scheme.PathOf(term.Id);
         return new(term.Id, scheme.Key, scheme.Name, term.Name, term.Slug, SchemeJsonLd.PathText(path),
-            [.. path.Select(t => t.Name)], term.ParentId, term.ConceptId, term.ConceptName);
+            [.. path.Select(t => t.Name)], term.ParentId, term.ConceptId, term.ConceptName, scheme.Language);
     }
 }
 
