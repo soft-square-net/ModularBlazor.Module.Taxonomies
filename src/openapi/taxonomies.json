@@ -823,7 +823,8 @@
           "pathNames",
           "parentId",
           "conceptId",
-          "conceptName"
+          "conceptName",
+          "language"
         ],
         "type": "object",
         "properties": {
@@ -871,6 +872,9 @@
               "null",
               "string"
             ]
+          },
+          "language": {
+            "type": "string"
           }
         }
       },

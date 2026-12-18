@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests of the Blazor client module's own code: the term picker's tree (TermTree) and the pick-terms dialog, rendered
+       without a browser or a host, against canned API answers. -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The client SDK the host provides to client modules (the module's pages compile against it). -->
+  <ItemGroup>
+    <PackageReference Include="soft.square.net.ModularBlazor.Abstractions" Version="$(ModularBlazorPlatformVersion)" />
+  </ItemGroup>
+
+  <!-- Components rendered without a browser. -->
+  <ItemGroup>
+    <PackageReference Include="bunit" Version="2.15.2" />
+    <!-- The pages' base class catches its AccessTokenNotAvailableException; the host provides it at run time (the Module
+         SDK's version). -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Module.Taxonomies\Module.Taxonomies.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Taxonomies.Client\WebApi.Modules.Taxonomies.Client.csproj" />
+  </ItemGroup>
+
+</Project>

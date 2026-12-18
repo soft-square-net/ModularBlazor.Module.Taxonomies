@@ -1,10 +1,13 @@
+@using System.Globalization
+@using Microsoft.JSInterop
 @attribute [ClientDialog(PickTerms, Title = "Choose terms", MaxWidth = "640px", Provides = new[] { PickerCapabilities.Term })]
 @inherits TaxonomiesPageBase
+@inject IJSRuntime Js
 
 @*
-  Dialog "Module.Taxonomies/pick-terms": choose one or more terms from the tenant's schemes, browsing a scheme's tree or
-  searching all of them (case, accents and Arabic letter forms ignored).
-    parameters  { multiple?: bool, selected?: [ids], scheme?: "sections" (only that scheme) }
+  Dialog "Module.Taxonomies/pick-terms": choose one or more terms from the tenant's schemes, in a tree (open and close the
+  narrower terms; search, with case, accents and Arabic letter forms ignored, shows the matches under their broader terms).
+    parameters  { multiple?: bool, selected?: [ids], scheme?: "sections" (only that scheme: a field's vocabulary) }
     result      { ids: [...], items: [{ id, text, detail }], terms: [{ id, name, path, scheme, conceptId }] }
                 ids as strings, in the order chosen
   It provides "picker:term" (PickerCapabilities.Term), so callers can find it with IModuleDialogs.FindProvider and
@@ -25,55 +28,86 @@
       </div>
     }
     <div class="mud-input-wrapper mud-input-wrapper--dense tx-picker-query">
-      <input type="search" class="mud-input-slot" @bind="_query" @bind:event="oninput" @bind:after="SearchAsync"
-             placeholder="@L["Search terms"]" aria-label="@L["Search terms"]" autofocus dir="auto" />
+      @* Empty it takes the page's direction, so the placeholder sits right in Arabic; typed text then decides. *@
+      <input @ref="_searchBox" type="search" class="mud-input-slot" @bind="_query" @bind:event="oninput" @bind:after="SearchAsync"
+             placeholder="@L["Search terms"]" aria-label="@L["Search terms"]" dir="@(_query.Length > 0 ? "auto" : null)" />
     </div>
   </form>
-
-  @if (_multiple && _selected.Count > 0)
-  {
-    <div class="tx-chips" aria-label="@L["Chosen"]">
-      @foreach (var s in _selected)
-      {
-        var t = s;
-        <span class="mn-chip tx-chip" title="@t.Path">@t.Name <button type="button" class="tx-chip-remove" @onclick="() => Toggle(t)" aria-label="@L["Remove {0}", t.Name]">✕</button></span>
-      }
-    </div>
-  }
 
   @if (Error is not null)
   {
     <p class="mud-typography mud-typography-body2 mn-error" role="alert">@Error</p>
   }
 
-  <ul class="tx-picker-results" role="listbox" aria-multiselectable="@(_multiple ? "true" : "false")">
-    @{ string? lastScheme = null; }
-    @foreach (var item in _results)
-    {
-      var t = item;
-      var on = _selected.Any(s => s.Id == t.Id);
-      var searching = _query.Trim().Length > 0;
-      @if (_fixedScheme is null && _scheme.Length == 0 && t.SchemeKey != lastScheme)
-      {
-        lastScheme = t.SchemeKey;
-        <li class="tx-picker-scheme" role="presentation">@t.SchemeName</li>
-      }
-      <li role="option" aria-selected="@(on ? "true" : "false")" class="@(on ? "tx-on" : "")"
-          style="--tx-depth: @(searching ? 0 : t.PathNames.Count - 1)" @onclick="() => Pick(t)">
-        @if (_multiple) { <input type="checkbox" checked="@on" tabindex="-1" aria-hidden="true" /> }
-        <span class="tx-picker-name">
-          <strong>@t.Name</strong>
-          @if (searching && t.PathNames.Count > 1) { <span class="mn-muted">@string.Join(" › ", t.PathNames.SkipLast(1))</span> }
-          @if (t.ConceptId is not null) { <span class="mn-chip tx-concept">◆ @t.ConceptName</span> }
-        </span>
-      </li>
-    }
-  </ul>
-  @if (_results.Count == 0 && !Busy)
-  {
-    <p class="mud-typography mud-typography-body2 mn-muted">@(_query.Trim().Length == 0 ? L["No terms yet: add them on the Taxonomies page."] : L["No term matches \"{0}\".", _query.Trim()])</p>
+  @{
+    var rows = Rows();
+    var active = Active(rows);
   }
-  @if (_results.Count == Limit) { <p class="mud-typography mud-typography-body2 mn-muted">@L["Showing the first {0}: search to find others.", Limit]</p> }
+  @* The chosen terms share the row with the tree's buttons, so ticking the first does not move the tree under the pointer. *@
+  <div class="tx-picker-tools">
+    <div class="tx-chips tx-picker-chosen" aria-label="@L["Chosen"]">
+      @if (_multiple)
+      {
+        @foreach (var s in _selected)
+        {
+          var t = s;
+          <span class="mn-chip tx-chip" title="@t.Path"><bdi>@t.Name</bdi> <button type="button" class="tx-chip-remove" @onclick="() => Toggle(t)" aria-label="@L["Remove {0}", t.Name]">✕</button></span>
+        }
+      }
+    </div>
+    @if (rows.Count > 0)
+    {
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="ExpandAllAsync">@L["Expand all"]</button>
+      <button type="button" class="mud-button-root mud-button-text mud-button-small" @onclick="() => _tree!.CollapseAll()">@L["Collapse all"]</button>
+    }
+  </div>
+  @if (rows.Count > 0)
+  {
+    @* The arrows, Space, Home and End move in the tree instead of scrolling it: the inline handler only stops the scroll. *@
+    <div onkeydown="if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End',' '].includes(event.key))event.preventDefault()">
+      <ul class="tx-picker-results" role="tree" tabindex="0" aria-label="@L["Terms"]" aria-multiselectable="@(_multiple ? "true" : "false")"
+          aria-activedescendant="@(active is null ? null : RowId(active))" @onkeydown="KeyAsync">
+        @foreach (var row in rows)
+        {
+          var r = row;
+          var on = r.Term is { } term && IsChosen(term.Id);
+          <li @key="r.Key" id="@RowId(r.Key)" role="treeitem" aria-level="@r.Level" aria-posinset="@r.Position" aria-setsize="@r.SetSize"
+              aria-expanded="@(r.HasChildren ? r.Open ? "true" : "false" : null)" aria-selected="@(r.Term is null ? null : on ? "true" : "false")"
+              class="@RowClass(on, r.Key == active)" style="--tx-depth: @(r.Level - 1)" @onclick="() => ClickAsync(r)">
+            <span class="tx-twisty" aria-hidden="true" @onclick="() => ToggleRowAsync(r)" @onclick:stopPropagation="true">@Twisty(r)</span>
+            @if (_multiple && r.Term is not null)
+            {
+              <input type="checkbox" checked="@on" tabindex="-1" aria-hidden="true" />
+            }
+            <span class="tx-picker-name">
+              @if (r.Term is null)
+              {
+                <span class="tx-picker-scheme" dir="auto">@r.Text</span>
+              }
+              else
+              {
+                <span dir="auto">@r.Text</span>
+                @if (r.Term.ConceptId is not null) { <span class="mn-chip tx-concept">◆ @r.Term.ConceptName</span> }
+              }
+              @if (r.ChosenInside > 0)
+              {
+                <span class="tx-inside">@L["{0} chosen inside", r.ChosenInside]</span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+  else if (_tree is not null && !Busy)
+  {
+    <p class="mud-typography mud-typography-body2 mn-muted">
+      @(_query.Trim().Length > 0 ? L["No term matches \"{0}\".", _query.Trim()]
+        : _fixedScheme is not null && _schemes.Count == 0 ? L["There is no scheme \"{0}\": it may have been deleted.", _fixedScheme]
+        : L["No terms yet: add them on the Taxonomies page."])
+    </p>
+  }
+  @if (_found == Limit) { <p class="mud-typography mud-typography-body2 mn-muted">@L["Showing the first {0}: search to find others.", Limit]</p> }
 </div>
 <div class="mud-dialog-actions">
   <button type="button" class="mud-button-root mud-button-text mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
@@ -92,69 +126,205 @@
   /// <summary>The caller's parameters (web JSON).</summary>
   private sealed record Parameters(bool? Multiple, List<string>? Selected, string? Scheme);
 
+  private sealed record Chosen(int Id, string Name, string Path, string Scheme, int? ConceptId);
+
+  /// <summary>The most matches one search shows.</summary>
   private const int Limit = 100;
+
+  /// <summary>Trees of up to this many terms show open.</summary>
+  private const int SmallTree = 40;
 
   private bool _multiple;
   private string? _fixedScheme;
   private IReadOnlyList<SchemeSummaryDto> _schemes = [];
-  private List<TermRefDto> _results = [];
-  private readonly List<TermRefDto> _selected = [];
+  private TermTree? _tree;
+  private readonly List<Chosen> _selected = [];
   private string _query = "";
   private string _scheme = "";
+  private string? _active;
+  private string? _scrollTo;
+  private ElementReference _searchBox;
+  private int _found;
   private int _searchNumber;
+  private readonly string _uid = Guid.NewGuid().ToString("n")[..8];
+
+  private static bool RightToLeft => CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
+    if (_scrollTo is { } row)
+    {
+      _scrollTo = null;
+      await ScrollAsync(row);
+    }
     if (!firstRender) return;
     var parameters = Dialog.GetParameters<Parameters>();
     _multiple = parameters?.Multiple == true;
     _fixedScheme = string.IsNullOrWhiteSpace(parameters?.Scheme) ? null : parameters.Scheme.Trim();
     var selected = (parameters?.Selected ?? []).Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n > 0).Distinct().ToList();
 
-    await RunAsync(async () =>
+    var listed = await RunAsync(async () =>
     {
-      _schemes = await Api.ListSchemesAsync();
-      if (_fixedScheme is null && _schemes.Count == 1) _scheme = _schemes[0].Key;
-      if (selected.Count > 0) _selected.AddRange(await Api.LookupTermsAsync(selected));
+      var schemes = await Api.ListSchemesAsync();
+      _schemes = [.. schemes.Where(s => _fixedScheme is null || s.Key == _fixedScheme)];
+      if (selected.Count > 0)
+        _selected.AddRange((await Api.LookupTermsAsync(selected)).Select(t => new Chosen(t.Id, t.Name, t.Path, t.SchemeKey, t.ConceptId)));
     }, toast: false);
-    await SearchAsync();
+    if (!listed) return;
+
+    _tree = new TermTree(_schemes);
+    // One tree, small trees and the ones holding a chosen term are read now; the others when their group opens.
+    var wanted = _selected.Select(s => s.Scheme).ToList();
+    if (_schemes.Count == 1 || _schemes.Sum(s => s.TermCount) <= SmallTree) wanted.AddRange(_schemes.Select(s => s.Key));
+    await LoadAsync(wanted);
+    _tree.ExpandIfSmall(SmallTree);
+    foreach (var chosen in _selected) _tree.Reveal(chosen.Id);
+    _scrollTo = _selected.Count > 0 ? TermTree.TermRow(_selected[0].Id) : null;
+    StateHasChanged(); // the first load runs from OnAfterRenderAsync, which does not re-render by itself
+    // After the read: the dialog's frame takes the focus as it opens, and would take it back from an earlier call.
+    await FocusSearchAsync();
+  }
+
+  private IReadOnlyList<TermTree.Row> Rows() => _tree?.Rows(_selected.Select(s => s.Id).ToHashSet()) ?? [];
+
+  /// <summary>The row the keyboard is on: the last one used, else the first chosen one, else the first.</summary>
+  private string? Active(IReadOnlyList<TermTree.Row> rows) =>
+    rows.FirstOrDefault(r => r.Key == _active)?.Key
+    ?? rows.FirstOrDefault(r => r.Term is { } t && IsChosen(t.Id))?.Key
+    ?? rows.FirstOrDefault()?.Key;
+
+  private async Task LoadAsync(IEnumerable<string> schemes)
+  {
+    foreach (var key in schemes.Distinct().ToList())
+      if (_tree is { } tree && !tree.IsLoaded(key) && _schemes.Any(s => s.Key == key))
+        await RunAsync(async () => tree.Load(key, (await Api.GetSchemeAsync(key)).Terms), toast: false);
   }
 
   private async Task SearchAsync()
   {
+    if (_tree is not { } tree) return;
     var number = ++_searchNumber;
     var query = _query.Trim();
     var scheme = _fixedScheme ?? (_scheme.Length > 0 ? _scheme : null);
+    tree.Only = scheme;
+    if (query.Length == 0)
+    {
+      tree.Search(null);
+      _found = 0;
+      await LoadAsync(tree.Wanted());
+      StateHasChanged();
+      return;
+    }
+
     IReadOnlyList<TermRefDto>? found = null;
-    await RunAsync(async () => found = await Api.SearchTermsAsync(query.Length > 0 ? query : null, scheme, Limit), toast: false);
+    await RunAsync(async () => found = [.. await Api.SearchTermsAsync(query, scheme, Limit)], toast: false);
     if (number != _searchNumber || found is null) return; // a newer search is on its way
-    _results = [.. found];
-    StateHasChanged(); // the first search runs from OnAfterRenderAsync, which does not re-render by itself
+    await LoadAsync(found.Select(t => t.SchemeKey));
+    if (number != _searchNumber) return;
+    tree.Search(found.Select(t => t.Id));
+    _found = found.Count;
+    _active = found.Count > 0 ? TermTree.TermRow(found[0].Id) : null;
+    StateHasChanged();
   }
 
-  private void Toggle(TermRefDto term)
+  private async Task ExpandAllAsync()
+  {
+    if (_tree is not { } tree) return;
+    tree.ExpandAll();
+    await LoadAsync(tree.Wanted());
+    tree.ExpandAll(); // the trees just read
+  }
+
+  private async Task ToggleRowAsync(TermTree.Row row)
+  {
+    if (_tree is not { } tree) return;
+    _active = row.Key;
+    if (!row.HasChildren) return;
+    tree.Toggle(row.Key);
+    await LoadAsync(tree.Wanted());
+  }
+
+  private async Task ClickAsync(TermTree.Row row)
+  {
+    _active = row.Key;
+    if (row.Term is null) await ToggleRowAsync(row);
+    else Pick(row);
+  }
+
+  private async Task KeyAsync(KeyboardEventArgs e)
+  {
+    if (_tree is not { } tree) return;
+    var rows = Rows();
+    var (next, act) = tree.KeyPress(rows, Active(rows), e.Key, RightToLeft);
+    _active = next;
+    _scrollTo = next;
+    if (act && rows.FirstOrDefault(r => r.Key == next) is { } row)
+    {
+      if (row.Term is null) tree.Toggle(row.Key);
+      else Pick(row);
+    }
+    await LoadAsync(tree.Wanted());
+  }
+
+  private bool IsChosen(int id) => _selected.Any(s => s.Id == id);
+
+  private void Toggle(Chosen term)
   {
     var at = _selected.FindIndex(s => s.Id == term.Id);
     if (at >= 0) _selected.RemoveAt(at);
     else _selected.Add(term);
   }
 
-  private void Pick(TermRefDto term)
+  private void Pick(TermTree.Row row)
   {
+    if (row.Term is not { } term) return;
+    var chosen = new Chosen(term.Id, term.Name, term.Path, row.SchemeKey, term.ConceptId);
     if (_multiple)
     {
-      Toggle(term);
+      Toggle(chosen);
       return;
     }
     _selected.Clear();
-    _selected.Add(term);
+    _selected.Add(chosen);
     Done();
   }
 
   private void Done() => Dialog.Close(new
   {
-    ids = _selected.Select(t => t.Id.ToString()).ToArray(),
-    items = _selected.Select(t => new { id = t.Id.ToString(), text = t.Name, detail = t.Path }).ToArray(),
-    terms = _selected.Select(t => new { id = t.Id.ToString(), name = t.Name, path = t.Path, scheme = t.SchemeKey, conceptId = t.ConceptId?.ToString() }).ToArray()
+    ids = _selected.Select(t => t.Id.ToString(CultureInfo.InvariantCulture)).ToArray(),
+    items = _selected.Select(t => new { id = t.Id.ToString(CultureInfo.InvariantCulture), text = t.Name, detail = t.Path }).ToArray(),
+    terms = _selected.Select(t => new { id = t.Id.ToString(CultureInfo.InvariantCulture), name = t.Name, path = t.Path, scheme = t.Scheme, conceptId = t.ConceptId?.ToString(CultureInfo.InvariantCulture) }).ToArray()
   });
+
+  private string RowId(string row) => $"tx-{_uid}-{row.Replace(':', '-')}";
+
+  private static string RowClass(bool on, bool active) => (on ? "tx-on " : "") + (active ? "tx-active" : "");
+
+  private static string Twisty(TermTree.Row row) => !row.HasChildren ? "" : row.Open ? "▾" : RightToLeft ? "◂" : "▸";
+
+  // The autofocus attribute does nothing on an element added to an open page.
+  private async Task FocusSearchAsync()
+  {
+    try
+    {
+      await _searchBox.FocusAsync(preventScroll: true); // the chosen term stays in view
+    }
+    catch (Exception e) when (e is JSException or InvalidOperationException or TaskCanceledException)
+    {
+      // Closed already: nothing to focus.
+    }
+  }
+
+  private async Task ScrollAsync(string row)
+  {
+    try
+    {
+      await using var element = await Js.InvokeAsync<IJSObjectReference>("document.getElementById", RowId(row));
+      if (element is not null) await element.InvokeVoidAsync("scrollIntoView", new { block = "nearest" });
+    }
+    catch (Exception e) when (e is JSException or InvalidOperationException or System.Text.Json.JsonException or TaskCanceledException)
+    {
+      // Not on the page (yet): nothing to scroll to.
+    }
+  }
 }

@@ -8,6 +8,7 @@
     <Project Path="src/Module.Taxonomies/Module.Taxonomies.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Module.Taxonomies.Tests/Module.Taxonomies.Tests.csproj" />
     <Project Path="tests/WebApi.Modules.Taxonomies.UnitTests/WebApi.Modules.Taxonomies.UnitTests.csproj" />
     <Project Path="tests/WebApi.Modules.Taxonomies.IntegrationTests/WebApi.Modules.Taxonomies.IntegrationTests.csproj" />
   </Folder>

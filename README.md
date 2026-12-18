@@ -48,7 +48,7 @@ only a scheme without terms can be deleted.
 | `POST /schemes/{key}/terms/{termId}/move` `{ version, parentId?, position }` | `taxonomies.manage` | Move a term, with its subtree |
 | `DELETE /schemes/{key}/terms/{termId}?version=` | `taxonomies.manage` | Remove a term without children |
 | `GET /terms?search=&scheme=&limit=` | `taxonomies.read` | Terms whose name, slug, code or concept contains the text (case, accents and Arabic letter forms ignored), in tree order |
-| `GET /terms/lookup?ids=1&ids=2` | `taxonomies.read` | The terms with these ids, in the order asked, with their scheme and path |
+| `GET /terms/lookup?ids=1&ids=2` | `taxonomies.read` | The terms with these ids, in the order asked, with their scheme, path and the scheme's `language` |
 | `GET /terms/{id}/jsonld` | `taxonomies.read` | `{ name, jsonLd }`: the term as a `DefinedTerm` in its set |
 
 Every call needs a signed-in caller in a tenant (`X-Tenant` header or the token's tenant). The setting
@@ -69,8 +69,18 @@ parameters  { multiple?: bool, selected?: ["3"], scheme?: "news-sections" }   sc
 result      { ids: ["3"], terms: [{ id, name, path, scheme, conceptId }] }    in the order chosen; nothing when cancelled
 ```
 
-It browses a scheme's tree or searches all of them. Keep the id and the name or path you got: they are a snapshot for
+It shows the terms as a tree: each scheme a group when there are several, narrower terms under their broader term.
+Rows open and close (with "Expand all" and "Collapse all"); small trees start open, large ones show their top terms
+with the chosen ones revealed, and a closed row says how many chosen terms are under it. Search matches as the term
+search does and shows the matches under their broader terms. The keyboard follows the ARIA tree pattern (arrows, Home,
+End, Enter or Space), mirrored in right-to-left. Keep the id and the name or path you got: they are a snapshot for
 display, the id is the link.
+
+A DynamicFields Term value can name a vocabulary (a scheme's key): the editor then passes it as `scheme`, and saved
+values are checked against `taxonomies.terms` filtered by it.
+
+A term has one name, in its scheme's language. A page in another language (Content's renderer) shows the linked
+concept's name in that language instead, when Keywords has one.
 
 The dialog provides `picker:term` (`PickerCapabilities.Term`), so a caller that only needs "a term picker" finds it
 without naming this module: `Dialogs.FindProvider(PickerCapabilities.Term)` or `Dialogs.PickAsync(PickerCapabilities.Term,
